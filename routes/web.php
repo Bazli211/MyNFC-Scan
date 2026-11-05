@@ -54,7 +54,7 @@ Route::middleware(['auth'])->group(function () {
 });
 
 //fine
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'role:staff'])->group(function () {
     // Show all fines (index)
     Route::get('fines', [FineController::class, 'index'])->name('fines.index');
 
@@ -132,8 +132,10 @@ Route::get('/nfc/write', function () {
 })->name('nfc.write')->middleware('auth');
 
 //fine status controller
-Route::get('/fine-status', [FineStatusController::class, 'index'])->name('fine_status.index');
-Route::get('/fine-status/{id}', [FineStatusController::class, 'show'])->name('fine_status.show');
+Route::middleware(['auth', 'role:student'])->group(function () {
+    Route::get('/fine-status', [FineStatusController::class, 'index'])->name('fine_status.index');
+    Route::get('/fine-status/{id}', [FineStatusController::class, 'show'])->name('fine_status.show');
+});
 
 
 

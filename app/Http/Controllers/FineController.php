@@ -154,9 +154,7 @@ public function store(Request $request, Fine $fine)
 public function update(Request $request, Fine $fine)
 {
     //\Log::info('Update method called.');
-    \Log::info('Submitted fine_time:', ['fine_time' => $request->fine_time]);
-    try {
-        $request->validate([
+    $request->validate([
             'student_matricNum' => 'required|exists:users,matric_number',
             'sticker_id' => 'required',
             'fine_date' => 'required|date',
@@ -178,12 +176,6 @@ public function update(Request $request, Fine $fine)
             'dikompaun' => 'required|string',
             'compounded_expiration' => 'nullable|date',
         ]);
-        \Log::info('Validation passed successfully.');
-    } catch (\Illuminate\Validation\ValidationException $e) {
-        \Log::error('Validation failed.', $e->errors());
-        dd($e->errors());
-}
-    //\Log::info('Validation passed successfully.');
     $fine->update([
         'student_matricNum' => $request->student_matricNum,
         'sticker_id' => $request->sticker_id,

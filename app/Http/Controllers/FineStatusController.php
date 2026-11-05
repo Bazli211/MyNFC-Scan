@@ -17,7 +17,9 @@ class FineStatusController extends Controller
 
     public function show($id)
     {
-        $status = FineStatus::with('user')->findOrFail($id);
+        $status = FineStatus::with('user')
+            ->where('student_matricNumber', auth()->user()->matric_number)
+            ->findOrFail($id);
         return view('fine_status.show', compact('status'));
     }
     

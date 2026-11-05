@@ -31,8 +31,8 @@ class CheckRole
     
         // Log unauthorized attempts
         \Log::warning('Unauthorized access attempt', [
-            'role' => $role,
-            'user' => Auth::check() ? Auth::user()->toArray() : null,
+            'requested_role' => $role,
+            'user_id' => Auth::id(),
         ]);
     
         abort(403, 'Unauthorized access.');

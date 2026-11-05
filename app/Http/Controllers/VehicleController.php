@@ -111,20 +111,19 @@ public function store(Request $request)
 
     public function show(Vehicle $vehicle)
     {
+        $this->assertVehicleOwner($vehicle);
         return view('vehicles.show', compact('vehicle'));
     }
 
     public function edit(Vehicle $vehicle)
     {
+        $this->assertVehicleOwner($vehicle);
         return view('vehicles.edit', compact('vehicle'));
     }
 
   public function update(Request $request, Vehicle $vehicle)
 {
-    // Check if the logged-in student owns this vehicle
-    if ($vehicle->student_matricNumber !== Auth::user()->matric_number) {
-        return redirect()->route('vehicles.index')->with('error', 'You are not authorized to update this vehicle.');
-    }
+    $this->assertVehicleOwner($vehicle);
 
     // Fetch the latest sticker for the logged-in student
     $sticker = Auth::user()->stickers()
@@ -171,12 +170,18 @@ public function store(Request $request)
 
     public function destroy(Vehicle $vehicle)
 {
-    // Optionally, check if the authenticated user owns the vehicle before deleting
-    if ($vehicle->student_matricNumber !== Auth::user()->matric_number) {
-        return redirect()->route('vehicles.index')->with('error', 'You are not authorized to delete this vehicle.');
-    }
+    $this->assertVehicleOwner($vehicle);
 
     $vehicle->delete();
     return redirect()->route('vehicles.index')->with('success', 'Vehicle deleted successfully.');
 }
+
+    private function assertVehicleOwner(Vehicle $vehicle)
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user && !empty($user->matric_number) && $vehicle->student_matricNumber === $user->matric_number,
+            404
+        );
+    }
 }
