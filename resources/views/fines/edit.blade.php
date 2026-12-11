@@ -14,6 +14,7 @@ input[readonly] {
     <div class="row justify-content-center">
         <div class="col-md-12 col-lg-8">
             <h2 class="mb-4 text-center">Edit Fine</h2>
+            @include('fines.validation-errors')
             <form action="{{ route('fines.update', $fine->id) }}" method="POST">
                 @csrf
                 @method('PUT')
@@ -186,7 +187,7 @@ input[readonly] {
                 <div class="form-group">
                 <label for="compounded_expiration">Compounded Expiration Date</label>
                     <input type="date" class="form-control" id="compounded_expiration" name="compounded_expiration" 
-                    value="{{ old('compounded_expiration', $fine->compounded_expiration ?? '') }}">
+                    value="{{ old('compounded_expiration', $fine->compounded_expiration?->format('Y-m-d') ?? '') }}">
                 </div>
 
                 <div class="form-group">

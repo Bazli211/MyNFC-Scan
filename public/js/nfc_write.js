@@ -1,52 +1,85 @@
-document.addEventListener('DOMContentLoaded', () => {
-    const writeNFCButton = document.getElementById('writeNFC');
-    const statusDiv = document.getElementById('status');
+const stickerForm = document.getElementById('nfc-sticker-form');
+const stickerInput = document.getElementById('sticker_id');
+const writeButton = document.getElementById('writeNFC');
+const checkButton = stickerForm.querySelector('[type="submit"]');
+const statusMessage = document.getElementById('status');
+let verifiedSticker = null;
 
-    writeNFCButton.addEventListener('click', async () => {
-        const studentMatricNum = document.getElementById('student_matricNum').value.trim();
-        const stickerDate = document.getElementById('sticker_date').value.trim();
-        const roadTaxDate = document.getElementById('roadtax_date').value.trim();
+function showStatus(message, kind = 'info') {
+    statusMessage.textContent = message;
+    statusMessage.className = 'mt-4 alert alert-' + kind;
+    statusMessage.hidden = false;
+}
 
-        // Validate input fields
-        if (!studentMatricNum || !stickerDate || !roadTaxDate) {
-            alert('Please fill in all fields.');
+stickerInput.addEventListener('input', () => {
+    verifiedSticker = null;
+    writeButton.disabled = true;
+    statusMessage.hidden = true;
+});
+
+stickerForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    const stickerId = stickerInput.value.trim();
+    const csrfToken = stickerForm.elements.namedItem('_token').value;
+    verifiedSticker = null;
+    writeButton.disabled = true;
+    checkButton.disabled = true;
+
+    try {
+        const response = await fetch(stickerForm.action, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify({ sticker_id: stickerId }),
+        });
+        const result = await response.json();
+
+        if (stickerInput.value.trim() !== stickerId) {
             return;
         }
 
-        if (!('ndef' in navigator)) {
-            alert('Web NFC is not supported on this device or browser.');
+        if (!response.ok) {
+            showStatus(result.message || 'Could not check the sticker.', 'danger');
             return;
         }
 
-        try {
-            // Start the writing process
-            const writer = await navigator.ndef.write();
-            await writer.write([
-                {
-                    type: 'text/plain',
-                    data: `StudentMatricNum: ${studentMatricNum}`
-                },
-                {
-                    type: 'text/plain',
-                    data: `StickerDate: ${stickerDate}`
-                },
-                {
-                    type: 'text/plain',
-                    data: `RoadTaxDate: ${roadTaxDate}`
-                }
-            ]);
+        verifiedSticker = result.sticker_id;
+        writeButton.disabled = false;
+        showStatus('Sticker approved. Select Write to NFC and hold your phone near the tag.', 'success');
+    } catch {
+        showStatus('Could not check the sticker. Try again.', 'danger');
+    } finally {
+        checkButton.disabled = false;
+    }
+});
 
-            statusDiv.style.display = 'block';
-            statusDiv.textContent = 'NFC tag written successfully!';
-            statusDiv.classList.remove('alert-danger');
-            statusDiv.classList.add('alert-success');
-        } catch (error) {
-            console.error('Error writing to NFC tag:', error);
+writeButton.addEventListener('click', async () => {
+    if (!verifiedSticker) {
+        return;
+    }
 
-            statusDiv.style.display = 'block';
-            statusDiv.textContent = 'Failed to write to the NFC tag. Ensure the tag is near your device and writable.';
-            statusDiv.classList.remove('alert-success');
-            statusDiv.classList.add('alert-danger');
-        }
-    });
+    if (!('NDEFReader' in window)) {
+        showStatus('Web NFC requires a compatible browser and a secure connection.', 'danger');
+        return;
+    }
+
+    writeButton.disabled = true;
+    checkButton.disabled = true;
+    stickerInput.disabled = true;
+
+    try {
+        const writer = new NDEFReader();
+        await writer.write({ records: [{ recordType: 'text', data: verifiedSticker }] });
+        showStatus('NFC sticker written successfully.', 'success');
+    } catch {
+        showStatus('Could not write the NFC sticker. Check browser permissions and try a writable tag.', 'danger');
+    } finally {
+        checkButton.disabled = false;
+        stickerInput.disabled = false;
+        writeButton.disabled = !verifiedSticker;
+    }
 });

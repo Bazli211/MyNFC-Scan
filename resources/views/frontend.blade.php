@@ -107,78 +107,15 @@
 </head>
 <body>
     <h1>Scan NFC Tag</h1>
-    <button id="scan-button">Scan NFC Tag</button>
-    <div id="result"></div>
+    <button id="scan-button" type="button" data-url="{{ route('fines.scan', [], false) }}">Scan NFC Tag</button>
+    <div id="result" role="status"></div>
     
     <div class="button-group">
-        <button id="fine-button" class="action-button fine" disabled>Fine</button>
-        <button id="cancel-button" class="action-button cancel">Cancel</button>
+        <button id="fine-button" type="button" class="action-button fine" data-url="{{ route('fines.create', [], false) }}" disabled>Fine</button>
+        <button id="cancel-button" type="button" class="action-button cancel" data-url="{{ route('police.dashboard', [], false) }}">Cancel</button>
     </div>
 
-    <script>
-        const scanButton = document.getElementById('scan-button');
-        const fineButton = document.getElementById('fine-button');
-        const cancelButton = document.getElementById('cancel-button');
-        const resultDiv = document.getElementById('result');
-
-        scanButton.addEventListener('click', async () => {
-            try {
-                const ndef = new NDEFReader();
-                await ndef.scan();
-
-                ndef.onreading = async (event) => {
-                    const decoder = new TextDecoder();
-                    let nfcData = decoder.decode(event.message.records[0].data);
-
-                    const [studentMatricNum, stickerId] = nfcData.split(',');
-                    const cleanMatricNum = studentMatricNum.trim();
-                    const cleanStickerId = stickerId.trim();
-
-                    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-
-                    const response = await fetch('/scan', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                        },
-                        body: JSON.stringify({
-                            student_matricNum: cleanMatricNum,
-                            sticker_id: cleanStickerId,
-                        }),
-                    });
-
-                    const data = await response.json();
-
-                    if (response.ok) {
-                        resultDiv.textContent = data.message || 'NFC data scanned successfully!';
-
-                        if (data.fine_required) {
-                            fineButton.disabled = false;
-                            fineButton.dataset.url = `/fines/create?student_matricNum=${encodeURIComponent(data.data.student_matricNum)}&sticker_id=${encodeURIComponent(data.data.sticker_id)}`;
-                        } else {
-                            fineButton.disabled = true;
-                        }
-                    } else {
-                        resultDiv.textContent = data.message || 'An error occurred during scanning.';
-                    }
-                };
-            } catch (error) {
-                resultDiv.textContent = 'Error during NFC scan.';
-                console.error('Error during NFC scan:', error);
-            }
-        });
-
-        fineButton.addEventListener('click', () => {
-            if (fineButton.dataset.url) {
-                window.location.href = fineButton.dataset.url;
-            }
-        });
-
-        cancelButton.addEventListener('click', () => {
-            window.location.href = '/police/dashboard'; // Replace with the desired cancel redirection URL
-        });
-    </script>
+    <script src="{{ asset('js/nfc_scan.js') }}" defer></script>
 </body>
 </html>
 

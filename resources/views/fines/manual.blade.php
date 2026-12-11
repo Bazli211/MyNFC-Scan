@@ -3,6 +3,7 @@
 @section('content')
 <div class="container">
     <h2>Create New Fine</h2>
+    @include('fines.validation-errors')
     <form action="{{ route('fines.store') }}" method="POST">
         @csrf
 

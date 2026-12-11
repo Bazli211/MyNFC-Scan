@@ -3,306 +3,250 @@
 namespace App\Http\Controllers;
 
 use App\Fine;
-use App\Vehicle; // Include this if interacting with the vehicles table
-use App\User;    // Include this if interacting with the users table
-use App\Sticker; // Include this if interacting with the stickers table
-use App\FineStatus; // Include this if interacting
+use App\FineStatus;
+use App\Sticker;
+use App\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class FineController extends Controller
 {
-    // Display a listing of the fines
-   // Updated index method in FineController
-public function index(Request $request)
-{
-    $query = Fine::query();
+    public function index(Request $request)
+    {
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:255']]);
+        $search = $filters['search'] ?? null;
+        $fines = Fine::query()
+            ->when($search !== null, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('student_matricNum', 'like', "%{$search}%")
+                        ->orWhere('fine_date', 'like', "%{$search}%")
+                        ->orWhere('kesalahan', 'like', "%{$search}%");
+                });
+            })
+            ->get();
 
-    // Check for search criteria
-    if ($request->filled('search')) {
-        $query->where('student_matricNum', 'like', '%' . $request->search . '%')
-              ->orWhere('fine_date', 'like', '%' . $request->search . '%')
-              ->orWhere('kesalahan', 'like', '%' . $request->search . '%');
+        return view('fines.index', compact('fines'));
     }
 
-    $fines = $query->get();
+    public function create(Request $request)
+    {
+        $validated = $request->validate([
+            'student_matricNum' => ['nullable', 'string', 'max:255'],
+            'sticker_id' => ['required', 'string', 'max:50'],
+        ]);
 
-    return view('fines.index', compact('fines'));
-}
+        $sticker = $this->findSticker($validated, approvedOnly: true);
+        abort_unless($sticker && $sticker->user && $sticker->vehicle, 404);
 
+        $fine = new Fine([
+            'student_matricNum' => $sticker->student_matricNumber,
+            'sticker_id' => $sticker->unique_id,
+            'fine_date' => now()->toDateString(),
+            'fine_time' => now()->format('H:i'),
+        ]);
+        $fine->setRelations(['student' => $sticker->user, 'vehicle' => $sticker->vehicle]);
 
-    // Show the form for creating a new fine
-   // app/Http/Controllers/FineController.php
+        return view('fines.create', compact('fine'));
+    }
 
-public function create(Request $request)
-{
-    $student_matricNum = $request->query('student_matricNum');
-    $stickerId = $request->query('sticker_id');
+    public function manual()
+    {
+        return view('fines.manual');
+    }
 
-    // Debugging statement
-    //\Log::info('Create Method:', ['student_matricNum' => $student_matricNum, 'sticker_id' => $stickerId]);
+    public function store(Request $request)
+    {
+        $details = $this->validateDetails($request);
 
+        DB::transaction(function () use ($details) {
+            $sticker = $this->findSticker($details);
+            $this->requireMatchingSticker($sticker);
+            $student = $this->lockStudent($sticker->student_matricNumber);
+            $vehicle = $sticker->vehicle;
+            $details['student_matricNum'] = $student->matric_number;
+            $details['sticker_id'] = $sticker->unique_id;
+            $details['nama_pelajar'] = $student->name;
+            $details['kod_program'] = $student->kod_program ?? $details['kod_program'] ?? null;
+            $details['fakulti'] = $student->fakulti ?? $details['fakulti'] ?? null;
+            $details['kolej'] = $student->kolej ?? $details['kolej'] ?? null;
+            $details['student_status'] = $student->student_status ?? $details['student_status'] ?? null;
 
-    $fine = new Fine([
-        'student_matricNum' => $student_matricNum,
-        'sticker_id' => $stickerId,
-        'fine_date' => now()->format('Y-m-d'),
-        'fine_time' => now()->format('H:i'),
-    ]);
+            if ($vehicle) {
+                $details['vehiclePlateNum'] = $vehicle->vehiclePlateNum;
+                $details['vehicle_type'] = $vehicle->vehicle_type;
+                $details['vehicle_brand'] = $vehicle->vehicle_brand;
+            }
 
-    // Load relationships
-    $fine->load(['student', 'vehicle']);
+            Fine::create($details);
+            FineStatus::syncForStudent($student->matric_number, 'Fined');
+        }, 3);
 
-    return view('fines.create', compact('fine'));
-}
-    
+        return redirect()->route('fines.index')->with('success', 'Fine recorded successfully.');
+    }
 
-  // Store a newly created fine in storage
-public function store(Request $request, Fine $fine)
-{
-    $request->validate([
-        'student_matricNum' => 'required|exists:users,matric_number',
-        'sticker_id' => 'required',
-        'fine_date' => 'required|date',
-        'location' => 'required|string',
-        'fine_time' => 'required|date_format:H:i',
-        'comment' => 'nullable|string',
-        'kesalahan' => 'required|array',
-        'kesalahan.*' => 'string',
-        'vehiclePlateNum' => 'nullable|string',
-        'vehicle_type' => 'nullable||in:motorcycle,car',
-        'vehicle_brand' => 'nullable|string',
-        'session' => 'nullable|string',
-        'nama_pelajar' => 'nullable|string',
-        'kod_program' => 'nullable|string',
-        'fakulti' => 'nullable|string',
-        'kolej' => 'nullable|string',
-        'student_status' => 'nullable|string',
-        'di_kunci_di_saman' => 'required|string',
-        'dikompaun' => 'required|string',
-        'compounded_expiration' => 'nullable|date',
-    ]);
-    if (is_null($request->student_matricNum)) {
-        return redirect()->back()->withErrors(['student_matricNum' => 'Student Matric Number is required.']);}
-
-
-    Fine::create([
-        'student_matricNum' => $request->student_matricNum,
-        'sticker_id' => $request->sticker_id,
-        'fine_date' => $request->fine_date,
-        'location' => $request->location,
-        'fine_time' => $request->fine_time,
-        'comment' => $request->comment,
-        'kesalahan' => json_encode($request->kesalahan),  // Stored as JSON
-        'vehiclePlateNum'=> $request->vehiclePlateNum,
-        'vehicle_type' => $request->vehicle_type,
-        'vehicle_brand' => $request->vehicle_brand,
-        'session' => $request->session,
-        'nama_pelajar' => $request->nama_pelajar,
-        'kod_program' => $request->kod_program,
-        'fakulti' => $request->fakulti,
-        'kolej' => $request->kolej,
-        'student_status' => $request->student_status,
-        'di_kunci_di_saman' => $request->di_kunci_di_saman,
-        'dikompaun' => $request->dikompaun,
-        'compounded_expiration' => $request->compounded_expiration,
-    ]);
-
-    FineStatus::updateOrCreate(
-        ['student_matricNumber' => $request->student_matricNum],
-        [
-            'fine_details' => json_encode($request->kesalahan),
-            'fine_date' => $request->fine_date,
-            'fine_time' => $request->fine_time,
-            'fine_status' => 'Fined',
-            'kesalahan' => json_encode($request->kesalahan),
-            'nama_pelajar'=>$request->nama_pelajar,
-            'kod_program'=>$request->kod_program,
-            'fakulti'=>$request->fakulti,
-            'kolej'=>$request->kolej,
-        ]
-    );
-    //\Log::info('Student Matric Number:', ['student_matricNum' => $fine->student_matricNum]);
-     // Create the fine status record
-    
-    return redirect()->route('fines.index')->with('success', 'Fine recorded successfully.');
-}
-
-    // Display the specified fine
     public function show(Fine $fine)
     {
         return view('fines.show', compact('fine'));
     }
 
-    // Show the form for editing the specified fine
-   public function edit(Fine $fine)
-{
-    // Eager load relationships with null prevention
-    $fine->load([
-        'vehicle' => function($query) {
-            $query->withDefault();
-        },
-        'student' => function($query) {
-            $query->withDefault();
+    public function edit(Fine $fine)
+    {
+        $fine->load(['vehicle', 'student']);
+
+        return view('fines.edit', compact('fine'));
+    }
+
+    public function update(Request $request, Fine $fine)
+    {
+        $details = $this->validateDetails($request, editing: true);
+
+        if ($details['student_matricNum'] !== $fine->student_matricNum || $details['sticker_id'] !== $fine->sticker_id) {
+            throw ValidationException::withMessages([
+                'sticker_id' => 'The student and sticker cannot be changed on an existing fine.',
+            ]);
         }
-    ]);
 
-    return view('fines.edit', compact('fine'));
-}
-    
-   // Update the specified fine in storage
-public function update(Request $request, Fine $fine)
-{
-    //\Log::info('Update method called.');
-    $request->validate([
-            'student_matricNum' => 'required|exists:users,matric_number',
-            'sticker_id' => 'required',
-            'fine_date' => 'required|date',
-            'location' => 'required|string',
-            'fine_time' => 'required|date_format:H:i',
-            'comment' => 'nullable|string',
-            'kesalahan' => 'required|array',
-            'kesalahan.*' => 'string',
-            'vehiclePlateNum' => 'nullable|string',
-            'vehicle_type' => 'nullable|in:motorcycle,car',
-            'vehicle_brand' => 'nullable|string',
-            'session' => 'nullable|string',
-            'nama_pelajar' => 'nullable|string',
-            'kod_program' => 'nullable|string',
-            'fakulti' => 'nullable|string',
-            'kolej' => 'nullable|string',
-            'student_status' => 'nullable|string',
-            'di_kunci_di_saman' => 'required|string',
-            'dikompaun' => 'required|string',
-            'compounded_expiration' => 'nullable|date',
-        ]);
-    $fine->update([
-        'student_matricNum' => $request->student_matricNum,
-        'sticker_id' => $request->sticker_id,
-        'fine_date' => $request->fine_date,
-        'location' => $request->location,
-        'fine_time' => $request->fine_time,
-        'comment' => $request->comment,
-        'kesalahan' => $request->kesalahan,  // Directly update as array if casted in model
-        'vehiclePlateNum'=> $request->vehiclePlateNum,
-        'vehicle_type' => $request->vehicle_type,
-        'vehicle_brand' => $request->vehicle_brand,
-        'session' => $request->session,
-        'nama_pelajar' => $request->nama_pelajar,
-        'kod_program' => $request->kod_program,
-        'fakulti' => $request->fakulti,
-        'kolej' => $request->kolej,
-        'student_status' => $request->student_status,
-        'di_kunci_di_saman' => $request->di_kunci_di_saman,
-        'dikompaun' => $request->dikompaun,
-        'compounded_expiration' => $request->compounded_expiration,
-    ]);
-    
-    //\Log::info('Update Fine Request:', $request->all());
-    //\Log::info('Fine updated successfully.', $fine->toArray());
-    //\Log::info('Fine updated successfully.');
-    //dd('Update method reached', $request->all());
-    return redirect()->route('fines.index')->with('success', 'Fine updated successfully.');
-    //\Log::info('Redirect executed.');
-}
+        DB::transaction(function () use ($details, $fine) {
+            $this->requireMatchingSticker($this->findSticker($details));
+            $student = $this->lockStudent($fine->student_matricNum);
+            $record = Fine::findOrFail($fine->getKey());
+            unset($details['student_matricNum'], $details['sticker_id']);
+            $record->update($details);
 
-    
+            FineStatus::syncForStudent($student->matric_number);
+        }, 3);
 
-    // Remove the specified fine from storage
+        return redirect()->route('fines.index')->with('success', 'Fine updated successfully.');
+    }
+
     public function destroy(Fine $fine)
     {
-        $fine->delete();
+        DB::transaction(function () use ($fine) {
+            $student = $this->lockStudent($fine->student_matricNum);
+            $record = Fine::findOrFail($fine->getKey());
+            $isLatest = !Fine::where('student_matricNum', $student->matric_number)
+                ->where('id', '>', $record->getKey())
+                ->exists();
+
+            $status = $isLatest
+                ? 'Fined'
+                : FineStatus::where('student_matricNumber', $student->matric_number)
+                    ->latest('id')
+                    ->value('fine_status');
+
+            $record->delete();
+            FineStatus::syncForStudent($student->matric_number, $status);
+        }, 3);
 
         return redirect()->route('fines.index')->with('success', 'Fine deleted successfully.');
     }
 
-    public function manual()
-{
-    return view('fines.manual');
-}
+    public function scan(Request $request)
+    {
+        $validated = $request->validate([
+            'student_matricNum' => ['nullable', 'string', 'max:255'],
+            'sticker_id' => ['required', 'string', 'max:50'],
+        ]);
 
-
-public function scan(Request $request)
-{
-    // Validate the incoming request
-    $validated = $request->validate([
-        'student_matricNum' => 'required|string',
-        'sticker_id' => 'required|string',
-    ]);
-
-   // \Log::info('NFC Data:', [
-    //    'student_matricNum' => $request->student_matricNum,
-    //    'sticker_id' => $request->sticker_id,
-    //]);
-
-    // Retrieve the sticker and related data
-    $sticker = Sticker::where('unique_id', $request->sticker_id)->first();
-
-    if (!$sticker) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Sticker not found or invalid.',
-        ], 404);
-    }
-
-    // Fetch user or student information
-    $student = User::where('matric_number', $request->student_matricNum)->first();
-
-    if (!$student) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Student not found.',
-        ], 404);
-    }
-
-    // Fetch vehicle information
-    $vehicle = Vehicle::where('student_matricNumber', $request->student_matricNum)->first();
-
-    if (!$vehicle) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Vehicle not registered for the student.',
-        ], 404);
-    }
-
-    // Validate expiration dates
-    $roadtaxExpired = $vehicle->roadtax_date < now();
-    $stickerExpired = $sticker->expired_date < now();
-
-    if ($roadtaxExpired || $stickerExpired) {
-        $message = [];
-        if ($roadtaxExpired) {
-            $message[] = "The road tax date ({$vehicle->roadtax_date->format('d-m-Y')}) has expired.";
-        }
-        if ($stickerExpired) {
-            $message[] = "The sticker validity date ({$sticker->expired_date->format('d-m-Y')}) has expired.";
+        $sticker = $this->findSticker($validated, approvedOnly: true);
+        if (!$sticker || !$sticker->user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Approved sticker not found.',
+            ], 404);
         }
 
-        // Allow the fine to proceed
+        $vehicle = $sticker->vehicle;
+        if (!$vehicle) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Vehicle not registered for this sticker.',
+            ], 404);
+        }
+
+        $roadTaxDate = $vehicle->roadtax_date;
+        $stickerDate = $sticker->expired_date;
+        $messages = [];
+        $today = today()->toDateString();
+
+        if ($roadTaxDate && $roadTaxDate->toDateString() < $today) {
+            $messages[] = "The road tax date ({$roadTaxDate->format('d-m-Y')}) has expired.";
+        }
+
+        if ($stickerDate && $stickerDate->toDateString() < $today) {
+            $messages[] = "The sticker validity date ({$stickerDate->format('d-m-Y')}) has expired.";
+        }
+
         return response()->json([
             'success' => true,
             'fine_required' => true,
-            'message' => implode(' ', $message),
+            'message' => implode(' ', $messages),
             'data' => [
-                'student_matricNum' => $validated['student_matricNum'],
-                'sticker_id' => $validated['sticker_id'],
-                'roadtax_date' => $vehicle->roadtax_date->format('d-m-Y'),
-                'expired_date' => $sticker->expired_date->format('d-m-Y'),
+                'student_matricNum' => $sticker->user->matric_number,
+                'sticker_id' => $sticker->unique_id,
+                'roadtax_date' => $roadTaxDate?->format('d-m-Y'),
+                'expired_date' => $stickerDate?->format('d-m-Y'),
             ],
         ]);
     }
-    else{
-    // Return a success response when no fine is required
-    return response()->json([
-        'success' => true,
-        'fine_required' => true,
-        'data' => [
-            'student_matricNum' => $validated['student_matricNum'],
-            'sticker_id' => $validated['sticker_id'],
-            'roadtax_date' => $vehicle->roadtax_date->format('d-m-Y'),
-            'expired_date' => $sticker->expired_date->format('d-m-Y'),
-        ],
-    ]);
+
+    private function findSticker(array $identifiers, bool $approvedOnly = false): ?Sticker
+    {
+        $matricNumber = $identifiers['student_matricNum'] ?? null;
+
+        return Sticker::query()
+            ->with(['user', 'vehicle'])
+            ->where('unique_id', $identifiers['sticker_id'])
+            ->when($matricNumber !== null, fn ($query) => $query->where('student_matricNumber', $matricNumber))
+            ->when($approvedOnly, fn ($query) => $query->where('status_sticker', Sticker::STATUS_APPROVED))
+            ->first();
     }
-}
+
+    private function requireMatchingSticker(?Sticker $sticker): void
+    {
+        if (!$sticker || !$sticker->user) {
+            throw ValidationException::withMessages([
+                'sticker_id' => 'The sticker must belong to the selected student.',
+            ]);
+        }
+    }
+
+    private function lockStudent(string $matricNumber): User
+    {
+        return User::where('matric_number', $matricNumber)->lockForUpdate()->firstOrFail();
+    }
+
+    private function validateDetails(Request $request, bool $editing = false): array
+    {
+        $rules = [
+            'student_matricNum' => ['required', 'string', 'max:255'],
+            'sticker_id' => ['required', 'string', 'max:50'],
+            'location' => ['required', 'string', 'max:255'],
+            'comment' => ['nullable', 'string', 'max:255'],
+            'kesalahan' => ['required', 'array', 'max:11'],
+            'kesalahan.*' => ['required', 'string', 'max:255'],
+            'session' => ['nullable', 'string', 'max:50'],
+            'di_kunci_di_saman' => ['required', 'string', 'max:50'],
+            'dikompaun' => ['required', 'string', 'max:50'],
+            'compounded_expiration' => ['nullable', 'date_format:Y-m-d'],
+        ];
+
+        if (!$editing) {
+            $rules += [
+                'fine_date' => ['required', 'date_format:Y-m-d'],
+                'fine_time' => ['required', 'date_format:H:i'],
+                'vehiclePlateNum' => ['nullable', 'string', 'max:50'],
+                'vehicle_type' => ['nullable', 'in:motorcycle,car'],
+                'vehicle_brand' => ['nullable', 'string', 'max:100'],
+                'nama_pelajar' => ['nullable', 'string', 'max:255'],
+                'kod_program' => ['nullable', 'string', 'max:255'],
+                'fakulti' => ['nullable', 'string', 'max:255'],
+                'kolej' => ['nullable', 'string', 'max:255'],
+                'student_status' => ['nullable', 'string', 'max:255'],
+            ];
+        }
+
+        return $request->validate($rules);
+    }
 }

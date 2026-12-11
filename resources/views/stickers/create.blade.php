@@ -22,7 +22,7 @@
     {{-- Validity Date --}}
     <div class="form-group">
         <label for="requested_date">Sticker Application Date</label>
-        <input type="date" name="requested_date" id="requested_date" class="form-control" value="{{ old('requested_date', $sticker->requested_date ?? now()->format('Y-m-d')) }}" required>
+        <input type="date" name="requested_date" id="requested_date" class="form-control" value="{{ old('requested_date', max(($sticker ?? null)?->requested_date?->toDateString() ?? '', today()->toDateString())) }}" required>
         <small class="form-text text-muted">
             It is recommended to select today's date for the best experience.
         </small>

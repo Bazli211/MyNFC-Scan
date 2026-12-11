@@ -28,10 +28,10 @@ class Sticker extends Model
      *
      * @var array
      */
-    protected $dates = [
-        'requested_date',
-        'accepted_date',
-        'expired_date',
+    protected $casts = [
+        'requested_date' => 'date',
+        'accepted_date' => 'datetime',
+        'expired_date' => 'datetime',
     ];
 
     /**
