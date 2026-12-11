@@ -11,10 +11,10 @@
     <p><strong>Fakulti:</strong> {{ $status->user->fakulti ?? 'N/A' }}</p>
     <p><strong>College:</strong> {{ $status->user->kolej ?? 'N/A' }}</p>
     <p><strong>Offences:</strong> 
-        {{ is_array($status->kesalahan) ? implode(', ', $status->kesalahan) : $status->kesalahan }}
+        {{ implode(', ', $status->kesalahan ?? []) }}
     </p>
     <p><strong>Fine Description:</strong> 
-        {{ is_array(json_decode($status->fine_details)) ? implode(', ', json_decode($status->fine_details)) : $status->fine_details }}
+        {{ implode(', ', $status->fine_details ?? []) }}
     </p>
     <p><strong>Fine Date:</strong> {{ $status->fine_date }}</p>
     <p><strong>Fine Time:</strong> {{ $status->fine_time }}</p>

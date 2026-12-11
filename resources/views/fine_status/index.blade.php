@@ -22,9 +22,9 @@
 <tbody>
     @foreach ($statuses as $status)
         <tr>
-            <td>{{  $status->id}}</td>
-            <td>{{ $status->kesalahan }}</td>
-            <td>{{ implode(', ', json_decode($status->fine_details)) }}</td>
+            <td>{{ $status->id }}</td>
+            <td>{{ implode(', ', $status->kesalahan ?? []) }}</td>
+            <td>{{ implode(', ', $status->fine_details ?? []) }}</td>
             <td>{{ $status->fine_date }}</td>
             <td>{{ $status->fine_time }}</td>
             <td>{{ $status->fine_status }}</td>

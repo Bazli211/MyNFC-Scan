@@ -3,87 +3,68 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Providers\RouteServiceProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class LoginController extends Controller
 {
-    /**
-     * Where to redirect users after login.
-     *
-     * @var string
-     */
-    protected $redirectTo = RouteServiceProvider::HOME;
-
-    /**
-     * Create a new controller instance.
-     *
-     * @return void
-     */
     public function __construct()
     {
         $this->middleware('guest')->except('logout');
     }
 
-    /**
-     * Show the application's login form.
-     *
-     * @return \Illuminate\View\View
-     */
     public function showLoginForm()
     {
-        return view('auth.login'); // Ensure this view exists
+        return view('auth.login');
     }
 
-    /**
-     * Handle a login request to the application.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
     public function login(Request $request)
     {
-        // Validate the request
-        $request->validate([
-            'identifier' => 'required|string',
-            'password' => 'required|string',
+        $validated = $request->validate([
+            'identifier' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
         ]);
 
-        // Attempt login as matric_number
-        $credentials = ['matric_number' => $request->identifier, 'password' => $request->password];
-        if (Auth::attempt($credentials)) {
-            return redirect()->route('student.dashboard'); // Redirect to student dashboard
+        $identifier = $validated['identifier'];
+        $password = $validated['password'];
+        $rateKey = 'login:'.hash('sha256', Str::lower($identifier).'|'.$request->ip());
+
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            throw ValidationException::withMessages([
+                'identifier' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($rateKey)]),
+            ])->status(429);
         }
 
-        // Attempt login as staff_id
-        $credentials = ['staff_id' => $request->identifier, 'password' => $request->password];
-        if (Auth::attempt($credentials)) {
-            return redirect()->route('police.dashboard'); // Redirect to police dashboard
+        $dashboards = [
+            'matric_number' => 'student.dashboard',
+            'staff_id' => 'police.dashboard',
+        ];
+
+        foreach ($dashboards as $column => $dashboard) {
+            if (Auth::attempt([$column => $identifier, 'password' => $password], $request->boolean('remember'))) {
+                RateLimiter::clear($rateKey);
+                $request->session()->regenerate();
+
+                return redirect()->route($dashboard);
+            }
         }
 
-        // If login attempt fails
+        RateLimiter::hit($rateKey, 60);
+
         return back()->withErrors([
-            'identifier' => 'The provided credentials do not match our records.',
-        ])->withInput();
+            'identifier' => __('auth.failed'),
+        ])->withInput(['identifier' => $identifier]);
     }
+
     public function logout(Request $request)
-{
-    Auth::logout(); // Log out the user
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-    $request->session()->invalidate(); // Invalidate the session
-    $request->session()->regenerateToken(); // Regenerate the CSRF token
-
-    return redirect('/'); // Redirect to the home page or any other desired page
-}
-protected function authenticated(Request $request, $user)
-{
-    if ($user->role === 'staff') {
-        return redirect()->route('police.dashboard');
-    } elseif ($user->role === 'student') {
-        return redirect()->route('student.dashboard');
+        return redirect('/');
     }
-    return redirect('/');
-}
-
 }

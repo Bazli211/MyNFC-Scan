@@ -1,65 +1,49 @@
-<<<<<<< HEAD
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400"></a></p>
-
-<p align="center">
-<a href="https://travis-ci.org/laravel/framework"><img src="https://travis-ci.org/laravel/framework.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/d/total.svg" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/v/stable.svg" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://poser.pugx.org/laravel/framework/license.svg" alt="License"></a>
-</p>
-
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 1500 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-## Laravel Sponsors
-
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[OP.GG](https://op.gg)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-=======
 # MyNFC-Scan
->>>>>>> 7b09b692d9913d366fa70c123a673d4aad94df92
+
+CampusGuard manages student vehicles, parking stickers, and fines. Staff can scan and write NFC tags from a supported phone.
+
+## Local development on Windows
+
+Extract the project into its own folder. Open PowerShell in the folder containing `artisan` and run:
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\development.ps1 -Action Setup
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\development.ps1 -Action Serve
+~~~
+
+Open <http://127.0.0.1:8000>. Setup downloads and verifies PHP 8.5, Composer 2, and Node.js 24 into `.tools`. The app uses Laravel 13, Vite, and an SQLite file for a fresh local setup. Setup needs internet access and the [Microsoft Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+
+Create a student with the registration page. To create a staff login, run:
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\development.ps1 -Action Staff
+~~~
+
+The staff command prompts for a new password without placing it on the command line. Use synthetic data for local testing.
+
+Run the dependency audits and test suite with:
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\development.ps1 -Action Verify
+~~~
+
+The included `composer.lock` and `package-lock.json` pin the verified dependencies. Use `composer install` and `npm ci` for reproducible installs. Treat audit failures as unresolved until the affected package is updated or replaced.
+
+### Manual setup
+
+With standalone PHP 8.5 or later, Composer 2, and Node.js 24 on PATH, run `composer install`, `npm install` (or `npm ci` when the lockfile exists), and `npm run build`. Enable the PHP extensions `curl`, `fileinfo`, `mbstring`, `openssl`, `pdo_sqlite`, and `zip`. Enable `pdo_mysql` if you use MySQL.
+
+For a new local database only, copy `.env.example` to `.env`, create an empty `database/database.sqlite` file, then run `php artisan key:generate`, `php artisan migrate`, and `php artisan serve --host=127.0.0.1`. The setup script skips database initialization when an existing `.env` is present.
+
+## Existing MySQL deployments
+
+Test the upgrade against a restored copy of the production database before deploying. A standalone [MySQL 8.4 LTS instance](https://dev.mysql.com/doc/refman/8.4/en/mysql-releases.html) can replace the database service from an old bundled stack. Keep the existing server up until the restored copy has passed migration and workflow checks.
+
+- Set `DB_CONNECTION=mysql` and the restored database connection settings in the environment. Inspect `php artisan migrate:status` before running any migrations. The alignment migration expects the current plural-table schema (`users`, `vehicles`, `stickers`, `fines`, and `fine_status`). If historical tables are singular or the migration history is missing, map and test those records before applying the upgrade.
+- Replace any deployed database credentials or app key copied from the old committed environment example. Schedule app key rotation with a review of encrypted data and session impact. Treat values previously published in Git history as exposed.
+- Use `APP_ENV=production`, `APP_DEBUG=false`, and an HTTPS `APP_URL`. Set `TRUSTED_PROXIES` to the known proxy addresses if TLS terminates upstream. Configure the production mailer for password resets. Student self-registration is off by default in production because a self-entered matric number does not verify enrollment.
+- Point the web server document root at `public/`. Run the Laravel scheduler if you rely on periodic fine-status synchronization. The development server is for local use.
+
+## NFC hardware
+
+Test scanning and writing in Chrome on an NFC-enabled Android phone over a trusted HTTPS origin. The local desktop app can still be used to check the manual fine workflow. See [Chrome Web NFC requirements](https://developer.chrome.com/docs/capabilities/nfc).

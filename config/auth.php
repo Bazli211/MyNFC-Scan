@@ -2,6 +2,8 @@
 
 return [
 
+    'allow_student_registration' => env('ALLOW_STUDENT_REGISTRATION', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults

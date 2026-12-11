@@ -6,29 +6,23 @@
         <div class="col-md-8">
             <h2 class="mb-4 text-center">Write NFC Sticker</h2>
 
-            <div class="form-group">
-                <label for="student_matricNum">Student Matric Number</label>
-                <input type="text" id="student_matricNum" class="form-control" placeholder="Enter Student Matric Number" required>
-            </div>
+            <form id="nfc-sticker-form" action="{{ route('nfc.write.verify') }}" method="POST">
+                @csrf
+                <div class="form-group">
+                    <label for="sticker_id">Approved Sticker ID</label>
+                    <input type="text" id="sticker_id" name="sticker_id" class="form-control" maxlength="50" required>
+                </div>
 
-            <div class="form-group">
-                <label for="sticker_date">Sticker Date</label>
-                <input type="date" id="sticker_date" class="form-control" required>
-            </div>
+                <div class="text-center mt-3">
+                    <button type="submit" class="btn btn-secondary">Check Sticker</button>
+                    <button id="writeNFC" type="button" class="btn btn-success" disabled>Write to NFC</button>
+                </div>
+            </form>
 
-            <div class="form-group">
-                <label for="roadtax_date">Road Tax Date</label>
-                <input type="date" id="roadtax_date" class="form-control" required>
-            </div>
-
-            <div class="text-center mt-3">
-                <button id="writeNFC" class="btn btn-success">Write to NFC</button>
-            </div>
-
-            <div class="mt-4 alert alert-info" id="status" style="display: none;"></div>
+            <div class="mt-4 alert alert-info" id="status" role="status" hidden></div>
         </div>
     </div>
 </div>
 
-<script src="{{ secure_asset('js/nfc_write.js') }}"></script>
+<script src="{{ asset('js/nfc_write.js') }}" defer></script>
 @endsection

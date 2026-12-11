@@ -2,116 +2,125 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Sticker;
-use App\Vehicle;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
 
 class StickerController extends Controller
 {
-    // Student views their stickers
-    public function index()
+    public function index(Request $request)
     {
-        // Ensure only students can access this method
-        if (!auth()->user()->matric_number) {
-            abort(403, 'Unauthorized access.');
-        }
-    
-        $stickers = Sticker::where('student_matricNumber', auth()->user()->matric_number)->get();
+        $stickers = Sticker::where('student_matricNumber', $request->user()->matric_number)
+            ->orderBy('id')
+            ->get();
+
         return view('stickers.index', compact('stickers'));
     }
-    
 
-
-    // Student requests a sticker
     public function create()
     {
         return view('stickers.create');
     }
 
     public function store(Request $request)
-{
-    $request->validate([
-        'requested_date' => 'required|date|after_or_equal:today',
-    ]);
+    {
+        $validated = $request->validate([
+            'requested_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ]);
 
-    Sticker::create([
-        'unique_id' => Sticker::generateNextUniqueId(), // Use the generateNextUniqueId method to create unique_id
-        'student_matricNumber' => auth()->user()->matric_number,
-        'requested_date' => $request->requested_date,
-        'status_sticker' => 'requested',
-    ]);
+        retry(
+            3,
+            fn () => Sticker::create([
+                'unique_id' => Sticker::generateNextUniqueId(),
+                'student_matricNumber' => $request->user()->matric_number,
+                'requested_date' => $validated['requested_date'],
+                'status_sticker' => 'requested',
+            ]),
+            0,
+            fn ($exception) => $exception instanceof UniqueConstraintViolationException,
+        );
 
-    return redirect()->route('stickers.index')->with('success', 'Sticker requested successfully!');
-}
-    
-    // Police view all stickers
+        return redirect()->route('stickers.index')->with('success', 'Sticker requested successfully!');
+    }
+
     public function policeIndex(Request $request)
     {
-        if (!auth()->user()->staff_id) {
-            abort(403, 'Unauthorized access.');
-        }
-    
-        $search = $request->input('search');
-    
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:255']]);
+        $search = $filters['search'] ?? null;
         $stickers = Sticker::query()
-            ->when($search, function ($query) use ($search) {
-                $query->where('student_matricNumber', 'like', "%{$search}%")
-                      ->orWhere('unique_id', 'like', "%{$search}%");
+            ->when($search !== null, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('student_matricNumber', 'like', "%{$search}%")
+                        ->orWhere('unique_id', 'like', "%{$search}%");
+                });
             })
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
-    
+            ->orderByDesc('created_at')
+            ->paginate(10)
+            ->withQueryString();
+
         return view('police.stickers.index', compact('stickers'));
     }
-    
 
-    // Police view sticker details
     public function show($id)
-{
-    // Fetch the sticker by its unique ID
-    $sticker = Sticker::where('id', $id)->firstOrFail();
+    {
+        $sticker = Sticker::findOrFail($id);
 
-    return view('police.stickers.show', compact('sticker'));
-}
-
-public function approve($unique_id)
-{
-    $sticker = Sticker::where('unique_id', $unique_id)->first();
-
-    if (!$sticker) {
-        return redirect()->back()->with('error', 'Sticker not found.');
+        return view('police.stickers.show', compact('sticker'));
     }
 
-    $sticker->update([
-        'status_sticker' => Sticker::STATUS_APPROVED,
-        'accepted_date' => now(),
-        'expired_date' => now()->addYear(),
-    ]);
-
-    return redirect()->route('police.stickers.index')->with('success', 'Sticker approved successfully.');
-}
-
-public function reject($unique_id)
-{
-    $sticker = Sticker::where('unique_id', $unique_id)->first();
-
-    if (!$sticker) {
-        return redirect()->back()->with('error', 'Sticker not found.');
+    public function approve($uniqueId)
+    {
+        return $this->resolveRequest($uniqueId, [
+            'status_sticker' => Sticker::STATUS_APPROVED,
+            'accepted_date' => today(),
+            'expired_date' => today()->addYear(),
+        ], 'Sticker approved successfully.');
     }
 
-    $sticker->status_sticker = 'rejected'; // Update status
-    $sticker->save();
-
-    return redirect()->route('police.stickers.index')->with('success', 'Sticker rejected successfully.');
-}
-public function renew($unique_id)
-{
-    $sticker = Sticker::where('unique_id', $unique_id)->firstOrFail();
-
-    if ($sticker->expired_date > now()) {
-        return redirect()->route('stickers.index')->with('error', 'This sticker is not eligible for renewal yet.');
+    public function reject($uniqueId)
+    {
+        return $this->resolveRequest($uniqueId, [
+            'status_sticker' => Sticker::STATUS_REJECTED,
+        ], 'Sticker rejected successfully.');
     }
 
-    return view('stickers.create', ['sticker' => $sticker]);
-}
+    public function renew(Request $request, $uniqueId)
+    {
+        $sticker = Sticker::where('unique_id', $uniqueId)
+            ->where('student_matricNumber', $request->user()->matric_number)
+            ->firstOrFail();
+
+        if ($sticker->status_sticker !== Sticker::STATUS_APPROVED || !$sticker->expired_date?->lt(today())) {
+            return redirect()->route('stickers.index')->with('error', 'This sticker is not eligible for renewal yet.');
+        }
+
+        return view('stickers.create', compact('sticker'));
+    }
+
+    public function verifyForWriting(Request $request)
+    {
+        $validated = $request->validate(['sticker_id' => ['required', 'string', 'max:50']]);
+        $sticker = Sticker::where('unique_id', $validated['sticker_id'])
+            ->where('status_sticker', Sticker::STATUS_APPROVED)
+            ->first(['unique_id']);
+
+        if (!$sticker) {
+            return response()->json(['message' => 'Approved sticker not found.'], 404);
+        }
+
+        return response()->json(['sticker_id' => $sticker->unique_id]);
+    }
+
+    private function resolveRequest(string $uniqueId, array $attributes, string $message)
+    {
+        $updated = Sticker::where('unique_id', $uniqueId)
+            ->whereIn('status_sticker', ['requested', 'pending'])
+            ->update($attributes);
+
+        if (!$updated) {
+            return redirect()->back()->with('error', 'This sticker request has already been resolved or could not be found.');
+        }
+
+        return redirect()->route('police.stickers.index')->with('success', $message);
+    }
 }

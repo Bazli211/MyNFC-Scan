@@ -7,15 +7,15 @@
             <div class="card">
                 <div class="card-header text-center">
                     <ul class="nav nav-tabs card-header-tabs" id="loginTabs" role="tablist">
-                        <li class="nav-item">
-                            <a class="nav-link active" id="student-tab" data-toggle="tab" href="#student-login" role="tab" aria-controls="student-login" aria-selected="true">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="student-tab" type="button" data-bs-toggle="tab" data-bs-target="#student-login" role="tab" aria-controls="student-login" aria-selected="true">
                                 Student
-                            </a>
+                            </button>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" id="staff-tab" data-toggle="tab" href="#staff-login" role="tab" aria-controls="staff-login" aria-selected="false">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="staff-tab" type="button" data-bs-toggle="tab" data-bs-target="#staff-login" role="tab" aria-controls="staff-login" aria-selected="false">
                                 Staff
-                            </a>
+                            </button>
                         </li>
                     </ul>
                 </div>
@@ -108,9 +108,9 @@
                 </div>
 
                 <div class="card-footer text-center">
-                    <button class="btn btn-outline-primary btn-block" onclick="window.open('https://mail.uitm.edu.my/')">
+                    <a class="btn btn-outline-primary btn-block" href="https://mail.uitm.edu.my/" target="_blank" rel="noopener noreferrer">
                         Tatacara Pengaktifan Google UiTM
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>

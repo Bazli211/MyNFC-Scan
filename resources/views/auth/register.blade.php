@@ -1,28 +1,6 @@
 @extends('layouts.app')
 
 @section('content')
-<style>
-    .password-toggle {
-        position: absolute;
-        right: 25px;
-        transform: translateY(-175%);
-        cursor: pointer;
-        color: #666;
-    }
-    .password-input-group {
-        position: relative;
-    }
-</style>
-<script>
- // Toggle password visibility
-    function togglePasswordVisibility(fieldId, icon) {
-        const passwordField = document.getElementById(fieldId);
-        const type = passwordField.getAttribute('type') === 'password' ? 'text' : 'password';
-        passwordField.setAttribute('type', type);
-        icon.classList.toggle('fa-eye-slash');
-    }
-    
-</script>
 
 <div class="container">
     <div class="row justify-content-center">
@@ -62,19 +40,25 @@
                                 @enderror
                             </div>
 
-                           <div class="form-group password-input-group">
+                           <div class="form-group">
                                 <label for="student_password">{{ __('Password') }}</label>
-                                <input id="student_password" type="password" class="form-control @error('password') is-invalid @enderror" name="password" required>
-                                <i class="fas fa-eye password-toggle" onclick="togglePasswordVisibility('student_password', this)"></i>
-                                @error('password')
-                                    <span class="invalid-feedback"><strong>{{ $message }}</strong></span>
-                                @enderror
+                                <div class="input-group has-validation">
+                                    <input id="student_password" type="password" class="form-control @error('password') is-invalid @enderror" name="password" required autocomplete="new-password">
+                                    <button type="button" class="btn btn-outline-secondary" data-password-toggle aria-controls="student_password"
+                                            data-show-label="{{ __('Show password') }}" data-hide-label="{{ __('Hide password') }}">{{ __('Show password') }}</button>
+                                    @error('password')
+                                        <span class="invalid-feedback"><strong>{{ $message }}</strong></span>
+                                    @enderror
+                                </div>
                             </div>
 
-                            <div class="form-group password-input-group">
+                            <div class="form-group">
                                 <label for="student-password-confirm">{{ __('Confirm Password') }}</label>
-                                <input id="student-password-confirm" type="password" class="form-control" name="password_confirmation" required>
-                                <i class="fas fa-eye password-toggle" onclick="togglePasswordVisibility('student-password-confirm', this)"></i>
+                                <div class="input-group">
+                                    <input id="student-password-confirm" type="password" class="form-control" name="password_confirmation" required autocomplete="new-password">
+                                    <button type="button" class="btn btn-outline-secondary" data-password-toggle aria-controls="student-password-confirm"
+                                            data-show-label="{{ __('Show confirmation') }}" data-hide-label="{{ __('Hide confirmation') }}">{{ __('Show confirmation') }}</button>
+                                </div>
                             </div>
 
                             <button type="submit" class="btn btn-primary btn-block">{{ __('Register as Student') }}</button>
@@ -87,8 +71,5 @@
         </div>
     </div>
 </div>
-<!-- Add Font Awesome for eye icons -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-
 @endsection
 

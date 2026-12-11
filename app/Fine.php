@@ -2,7 +2,10 @@
 
 namespace App;
 
+use App\Casts\LegacyJsonList;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Fine extends Model
 {
@@ -13,7 +16,7 @@ class Fine extends Model
         'location',
         'fine_time',
         'comment',
-        'kesalahan', // Store JSON
+        'kesalahan',
         'vehiclePlateNum',
         'vehicle_type',
         'vehicle_brand',
@@ -26,14 +29,21 @@ class Fine extends Model
         'di_kunci_di_saman',
         'dikompaun',
         'compounded_expiration',
-        'student_status'
     ];
+
     protected $casts = [
-        'kesalahan' => 'array',
+        'kesalahan' => LegacyJsonList::class,
         'fine_date' => 'date',
         'compounded_expiration' => 'date',
-        'fine_time' => 'datetime', 
     ];
+
+    protected function fineTime(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value) => $value === null ? null : Carbon::parse($value),
+            set: fn ($value) => $value === null ? null : Carbon::parse($value)->format('H:i:s'),
+        );
+    }
 
     public function student()
     {
@@ -49,6 +59,4 @@ class Fine extends Model
     {
         return $this->belongsTo(Vehicle::class, 'student_matricNum', 'student_matricNumber');
     }
-
 }
-

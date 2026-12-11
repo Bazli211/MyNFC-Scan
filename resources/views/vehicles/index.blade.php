@@ -84,10 +84,7 @@
         @endif
         alert(message);
     }
-</script>
-@endsection
-@section('scripts')
-<script>
+
     function confirmEdit(event) {
         const warningMessage = [
             'Warning: Vehicle Details Modification',

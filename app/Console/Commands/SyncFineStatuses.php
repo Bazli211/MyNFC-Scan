@@ -2,32 +2,31 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Fine;
 use App\FineStatus;
+use Illuminate\Console\Command;
 
 class SyncFineStatuses extends Command
 {
     protected $signature = 'sync:fine-statuses';
+
     protected $description = 'Sync existing fines with fine statuses';
 
-    public function handle()
+    public function handle(): void
     {
-        $fines = Fine::all();
-    
-        foreach ($fines as $fine) {
-            FineStatus::updateOrCreate(
-                ['student_matricNumber' => $fine->student_matricNum],
-                [
-                    'fine_details' => json_encode([$fine->comment]),
-                    'fine_date' => $fine->fine_date,
-                    'fine_time' => $fine->fine_time,
-                    'fine_status' => 'Active',
-                    'kesalahan' => json_encode($fine->kesalahan), // Sync 'kesalahan'
-                ]
-            );
+        $latestFineIds = Fine::query()
+            ->selectRaw('MAX(id)')
+            ->groupBy('student_matricNum');
+
+        $latestFines = Fine::query()
+            ->select('id', 'student_matricNum')
+            ->whereIn('id', $latestFineIds)
+            ->lazyById();
+
+        foreach ($latestFines as $fine) {
+            FineStatus::syncForStudent($fine->student_matricNum);
         }
-    
+
         $this->info('Fine statuses synced successfully.');
     }
 }

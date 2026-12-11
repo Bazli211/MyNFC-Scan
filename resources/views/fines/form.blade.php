@@ -1,7 +1,8 @@
 <div class="container">
     <div class="row justify-content-center">
         <div class="col-md-12 col-lg-8">
-            <h2 class="mb-4 text-center">Fine Form</h2>
+            <h2 class="mb-4 text-center">Create New Fine</h2>
+            @include('fines.validation-errors')
             <form action="{{ $fine->exists ? route('fines.update', $fine->id) : route('fines.store') }}" method="POST">
                  @csrf
                  @if ($fine->exists)
@@ -53,7 +54,7 @@
                 <div class="form-group">
                     <label for="fine_date">Fine Date</label>
                     <input type="date" class="form-control" id="fine_date" name="fine_date" 
-                           value="{{ old('fine_date', $fine->fine_date ?? now()->format('Y-m-d')) }}" required>
+                           value="{{ old('fine_date', $fine->fine_date?->format('Y-m-d') ?? now()->format('Y-m-d')) }}" required>
                 </div>
 
                 <!-- Fine Time -->
@@ -181,7 +182,7 @@
 <div class="form-group">
     <label for="compounded_expiration">Compounded Expiration Date</label>
     <input type="date" class="form-control" id="compounded_expiration" name="compounded_expiration" 
-           value="{{ old('compounded_expiration', $fine->compounded_expiration ?? '') }}">
+           value="{{ old('compounded_expiration', $fine->compounded_expiration?->format('Y-m-d') ?? '') }}">
 </div>
 
                 <!-- Comment -->

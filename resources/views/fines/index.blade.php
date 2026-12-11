@@ -10,9 +10,7 @@
     <form method="GET" action="{{ route('fines.index') }}" class="mb-3">
         <div class="input-group">
             <input type="text" name="search" class="form-control" placeholder="Search fines by matric number, date, or offence" value="{{ request()->search }}">
-            <div class="input-group-append">
-                <button type="submit" class="btn btn-secondary">Search</button>
-            </div>
+            <button type="submit" class="btn btn-secondary">Search</button>
         </div>
     </form>
 

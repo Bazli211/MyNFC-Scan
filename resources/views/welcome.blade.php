@@ -148,7 +148,7 @@
                         @elseif (Auth::user()->staff_id)
                             <a href="{{ route('police.dashboard') }}">Police Dashboard</a>
                         @else
-                            <a href="{{ secure_url('/home') }}">Home</a>
+                            <a href="{{ url('/home') }}">Home</a>
                         @endif
                     @else
                         <a href="{{ route('login') }}">Login</a>
@@ -161,7 +161,7 @@
 
             <!-- UiTM Logo -->
             <div class="flex-center">
-                <img src="{{ secure_asset('image/image.png') }}" class="logo" alt="UiTM Logo" width="200">
+                <img src="{{ asset('image/image.png') }}" class="logo" alt="UiTM Logo" width="200">
             </div>
 
             <!-- Title -->

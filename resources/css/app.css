@@ -1,0 +1,25 @@
+@import 'bootstrap/dist/css/bootstrap.min.css';
+
+body {
+    font-family: 'Nunito', system-ui, sans-serif;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+/* Keep the spacing of the existing forms. */
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group > label:not(.form-check-label):not(.col-form-label) {
+    margin-bottom: 0.5rem;
+}
+
+select.form-control {
+    appearance: auto;
+}
+
+.btn-block {
+    display: block;
+    width: 100%;
+}
